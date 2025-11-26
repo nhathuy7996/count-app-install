@@ -1,0 +1,9 @@
+server:
+  port: 8080
+  host: "0.0.0.0"
+
+google:
+  # Path to your Google Service Account credentials JSON file
+  credentials_file: "./credentials.json"
+  # Your Google Play Developer account package name
+  package_name: "com.example.yourapp"
