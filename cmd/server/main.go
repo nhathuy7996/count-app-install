@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"playstore-download-service/internal/appstore"
 	"playstore-download-service/internal/config"
 	"playstore-download-service/internal/handlers"
 	"playstore-download-service/internal/playstore"
@@ -32,19 +33,52 @@ func main() {
 	// Tạo context
 	ctx := context.Background()
 
-	// Khởi tạo Play Store client
-	playstoreClient, err := playstore.NewClient(ctx, cfg.Google.CredentialsFile, cfg.Google.PackageName)
-	if err != nil {
-		log.Fatalf("Không thể tạo Play Store client: %v", err)
+	// Khởi tạo Play Store client (nếu được cấu hình)
+	var playstoreClient *playstore.Client
+	var reportsClient *playstore.ReportsClient
+	if cfg.Google.CredentialsFile != "" && cfg.Google.PackageName != "" {
+		var err error
+		playstoreClient, err = playstore.NewClient(ctx, cfg.Google.CredentialsFile, cfg.Google.PackageName)
+		if err != nil {
+			log.Printf("⚠️  Không thể tạo Play Store client: %v", err)
+		} else {
+			log.Println("✅ Google Play Store client đã sẵn sàng")
+		}
+
+		// Khởi tạo Reports client (nếu có cấu hình GCS bucket)
+		// Uncomment dòng dưới khi đã có GCS bucket
+		// reportsClient, err = playstore.NewReportsClient(ctx, cfg.Google.CredentialsFile, "your-gcs-bucket-name")
+		// if err != nil {
+		// 	log.Printf("⚠️  Không thể tạo Reports client: %v", err)
+		// }
+	} else {
+		log.Println("ℹ️  Google Play Store client không được cấu hình")
 	}
 
-	// Khởi tạo Reports client (nếu có cấu hình GCS bucket)
-	var reportsClient *playstore.ReportsClient
-	// Uncomment dòng dưới khi đã có GCS bucket
-	// reportsClient, err = playstore.NewReportsClient(ctx, cfg.Google.CredentialsFile, "your-gcs-bucket-name")
-	// if err != nil {
-	// 	log.Fatalf("Không thể tạo Reports client: %v", err)
-	// }
+	// Khởi tạo App Store client (nếu được cấu hình)
+	var appstoreClient *appstore.Client
+	if cfg.Apple.KeyID != "" && cfg.Apple.IssuerID != "" && cfg.Apple.KeyFile != "" && cfg.Apple.BundleID != "" {
+		var err error
+		appstoreClient, err = appstore.NewClient(
+			cfg.Apple.KeyID,
+			cfg.Apple.IssuerID,
+			cfg.Apple.KeyFile,
+			cfg.Apple.BundleID,
+			cfg.Apple.VendorID,
+		)
+		if err != nil {
+			log.Printf("⚠️  Không thể tạo App Store client: %v", err)
+		} else {
+			log.Println("✅ Apple App Store client đã sẵn sàng")
+		}
+	} else {
+		log.Println("ℹ️  Apple App Store client không được cấu hình")
+	}
+
+	// Kiểm tra ít nhất một platform được cấu hình
+	if playstoreClient == nil && appstoreClient == nil {
+		log.Fatal("❌ Phải cấu hình ít nhất một platform (Google Play hoặc App Store)")
+	}
 
 	// Setup Gin
 	if os.Getenv("GIN_MODE") == "" {
@@ -73,17 +107,28 @@ func main() {
 	})
 
 	// Setup routes
-	handlers.SetupRoutes(router, playstoreClient, reportsClient)
+	handlers.SetupRoutes(router, playstoreClient, reportsClient, appstoreClient)
 
 	// Start server
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
 	log.Printf("🚀 Server đang chạy tại http://%s", addr)
-	log.Printf("📱 Package name: %s", cfg.Google.PackageName)
+	
+	if playstoreClient != nil {
+		log.Printf("📱 Android Package: %s", cfg.Google.PackageName)
+	}
+	if appstoreClient != nil {
+		log.Printf("🍎 iOS Bundle ID: %s", cfg.Apple.BundleID)
+	}
+	
 	log.Println("📊 Endpoints:")
 	log.Println("   GET  /health")
-	log.Println("   GET  /api/v1/apps/:packageName/stats")
-	log.Println("   GET  /api/v1/apps/:packageName/installs?date=YYYY-MM-DD")
-	log.Println("   GET  /api/v1/apps/:packageName/installs/range?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD")
+	log.Println("   GET  /api/v1/android/apps/:appId/stats")
+	log.Println("   GET  /api/v1/android/apps/:appId/installs?date=YYYY-MM-DD")
+	log.Println("   GET  /api/v1/android/apps/:appId/installs/range?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD")
+	log.Println("   GET  /api/v1/ios/apps/:appId/stats")
+	log.Println("   GET  /api/v1/ios/apps/:appId/installs?date=YYYY-MM-DD")
+	log.Println("   GET  /api/v1/ios/apps/:appId/installs/range?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD")
+	log.Println("   GET  /api/v1/apps/compare?android_id=xxx&ios_id=xxx")
 
 	// Graceful shutdown
 	srv := &http.Server{

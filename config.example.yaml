@@ -2,8 +2,24 @@ server:
   port: 8080
   host: "0.0.0.0"
 
+# Google Play Store Configuration
+# Bỏ trống nếu không sử dụng Google Play Store
 google:
   # Path to your Google Service Account credentials JSON file
   credentials_file: "./credentials.json"
   # Your Google Play Developer account package name
   package_name: "com.example.yourapp"
+
+# Apple App Store Configuration
+# Bỏ trống nếu không sử dụng App Store
+apple:
+  # App Store Connect API Key ID (8-10 characters)
+  key_id: "ABC123DEFG"
+  # Issuer ID from App Store Connect (UUID format)
+  issuer_id: "12345678-1234-1234-1234-123456789012"
+  # Path to your .p8 private key file
+  key_file: "./AuthKey_ABC123DEFG.p8"
+  # Your app's Bundle ID
+  bundle_id: "com.example.yourapp"
+  # Vendor ID (optional, required for sales reports)
+  vendor_id: "87654321"

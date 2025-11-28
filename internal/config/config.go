@@ -10,6 +10,7 @@ import (
 type Config struct {
 	Server ServerConfig `yaml:"server"`
 	Google GoogleConfig `yaml:"google"`
+	Apple  AppleConfig  `yaml:"apple"`
 }
 
 type ServerConfig struct {
@@ -20,6 +21,14 @@ type ServerConfig struct {
 type GoogleConfig struct {
 	CredentialsFile string `yaml:"credentials_file"`
 	PackageName     string `yaml:"package_name"`
+}
+
+type AppleConfig struct {
+	KeyID      string `yaml:"key_id"`       // App Store Connect API Key ID
+	IssuerID   string `yaml:"issuer_id"`    // Issuer ID
+	KeyFile    string `yaml:"key_file"`     // Path to .p8 private key file
+	BundleID   string `yaml:"bundle_id"`    // App Bundle ID (e.g., com.company.app)
+	VendorID   string `yaml:"vendor_id"`    // Vendor ID (optional, for sales reports)
 }
 
 // LoadConfig đọc file cấu hình từ path
@@ -43,12 +52,30 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("port không hợp lệ: %d", c.Server.Port)
 	}
 
-	if c.Google.CredentialsFile == "" {
-		return fmt.Errorf("credentials_file không được để trống")
+	// Validate Google config nếu được cấu hình
+	if c.Google.CredentialsFile != "" || c.Google.PackageName != "" {
+		if c.Google.CredentialsFile == "" {
+			return fmt.Errorf("google.credentials_file không được để trống khi sử dụng Google Play")
+		}
+		if c.Google.PackageName == "" {
+			return fmt.Errorf("google.package_name không được để trống khi sử dụng Google Play")
+		}
 	}
 
-	if c.Google.PackageName == "" {
-		return fmt.Errorf("package_name không được để trống")
+	// Validate Apple config nếu được cấu hình
+	if c.Apple.KeyID != "" || c.Apple.IssuerID != "" || c.Apple.KeyFile != "" || c.Apple.BundleID != "" {
+		if c.Apple.KeyID == "" {
+			return fmt.Errorf("apple.key_id không được để trống khi sử dụng App Store")
+		}
+		if c.Apple.IssuerID == "" {
+			return fmt.Errorf("apple.issuer_id không được để trống khi sử dụng App Store")
+		}
+		if c.Apple.KeyFile == "" {
+			return fmt.Errorf("apple.key_file không được để trống khi sử dụng App Store")
+		}
+		if c.Apple.BundleID == "" {
+			return fmt.Errorf("apple.bundle_id không được để trống khi sử dụng App Store")
+		}
 	}
 
 	// Kiểm tra file credentials có tồn tại không
